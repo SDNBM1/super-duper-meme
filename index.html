@@ -96,6 +96,7 @@ details[open] summary::after{content:"▴"}
 @keyframes muncul{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}15%{transform:translate(-50%,-50%) scale(1.1);opacity:1}25%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.fx i,.fx .rk{display:none}.fx .ttl{animation:none}}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);background:var(--sun);color:#1B1740;font-weight:800;padding:10px 16px;border-radius:99px;z-index:20;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.bln{min-width:0;width:auto}.bln th,.bln td{padding:4px 3px;min-width:26px}.bln .dot{width:18px;height:18px}.bln .st{position:sticky;left:0;background:var(--card);z-index:1;text-align:left;white-space:nowrap;padding-right:10px}.bln small{display:block;color:var(--mute);font-size:12px;line-height:1}.bln .hr{background:var(--done)}.dot.fut{opacity:.35}
 </style>
 </head>
 <body>
@@ -135,12 +136,17 @@ details[open] summary::after{content:"▴"}
 </section>
 
 <section id="v-minggu" class="hidden">
-  <h1>Jejak perjalanan 7 hariku</h1>
-  <p class="mute"><b id="m-who"></b> · Bintang kuning berarti kebiasaan itu kamu lakukan.</p>
-  <div class="card grid"><table id="m-tabel"></table></div>
+  <h1>Jejak perjalananku bulan ini</h1>
+  <p class="mute"><b id="m-who"></b> · Lingkaran kuning berarti kebiasaan itu kamu lakukan. Geser tabel ke samping untuk melihat semua tanggal.</p>
+  <div class="card">
+    <label for="m-bln" style="margin-top:0">Bulan</label><input type="month" id="m-bln">
+    <p class="msg" id="m-sum" style="margin:10px 0 6px"></p>
+    <div class="grid"><table id="m-tabel" class="bln"></table></div>
+  </div>
   <div class="card"><h2>Lencanaku 🏅</h2><p class="mute">Hari baik = minimal 4 dari 7 planet terisi. Streak dihitung dari hari baik yang berurutan.</p><div class="badges" id="m-bd"></div></div>
   <div class="card">
     <h2>Rekap untuk guru</h2>
+    <p class="mute">Rekap dikirim untuk bulan yang dipilih di tabel di atas.</p>
     <label for="g-hp">Nomor WhatsApp guru</label>
     <input id="g-hp" type="tel" inputmode="tel" placeholder="mis. 08123456789" autocomplete="off">
     <p class="mute" style="margin-top:6px">Tekan tombol di bawah. WhatsApp akan terbuka dengan rekap yang sudah tertulis, lalu tekan Kirim.</p>
@@ -178,7 +184,7 @@ details[open] summary::after{content:"▴"}
 <div class="toast hidden" id="toast" role="status"></div>
 <nav id="nav" class="hidden">
   <button data-v="harian"><span>🪐</span>Hari ini</button>
-  <button data-v="minggu"><span>🌟</span>Minggu</button>
+  <button data-v="minggu"><span>🗓️</span>Bulan</button>
   <button data-v="refleksi"><span>💬</span>Orang tua</button>
 </nav>
 
@@ -320,12 +326,20 @@ $("h-tgl").onchange=function(){var v=this.value;if(!v||v>today)v=today;cur=v;ren
 
 function renderMinggu(){
  $("g-hp").value=load("hp","");
+ var mb=$("m-bln");mb.max=today.slice(0,7);if(!mb.value)mb.value=today.slice(0,7);
  $("m-who").textContent=profil.nama;
  renderBd();
- var days=[];for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);days.push(d)}
- var h='<tr><th scope="col">Planet</th>'+days.map(function(d){return'<th scope="col">'+HARI[d.getDay()]+'<br><small>'+d.getDate()+'</small></th>'}).join("")+"</tr>";
+ var ym=mb.value||today.slice(0,7),p=ym.split("-"),n=new Date(+p[0],+p[1],0).getDate(),st=statBulan(ym);
+ $("m-sum").textContent=namaBulan(ym)+": "+st.hari+" hari terisi, "+st.penuh+" hari sempurna";
+ function tg(d){return ym+"-"+(d<10?"0":"")+d}
+ var h='<tr><th scope="col" class="st">Kebiasaan</th>';
+ for(var d=1;d<=n;d++)h+='<th scope="col"'+(tg(d)===today?' class="hr"':'')+'>'+d+'</th>';
+ h+='</tr>';
  HABITS.forEach(function(x){
-  h+='<tr><td>'+x.ic+' '+x.n+'</td>'+days.map(function(d){var k=ymd(d),tj=(jam[k]||{})[x.id],on=(log[k]||[]).indexOf(x.id)>-1;if(x.t&&tj)return'<td><small>'+tj+'</small></td>';return'<td><span class="dot'+(on?" on":"")+'" role="img" aria-label="'+(on?"dilakukan":"belum")+'"></span></td>'}).join("")+"</tr>";
+  var c=0,cells="";
+  for(var d=1;d<=n;d++){var k=tg(d),on=(log[k]||[]).indexOf(x.id)>-1,tj=(jam[k]||{})[x.id];if(on)c++;
+   cells+='<td'+(k===today?' class="hr"':'')+'><span class="dot'+(on?" on":"")+(k>today?" fut":"")+'" role="img" aria-label="tanggal '+d+': '+(on?"dilakukan":"belum")+'"'+(tj?' title="'+tj+'"':'')+'></span></td>'}
+  h+='<tr><td class="st">'+x.ic+' '+x.n+'<small>'+c+' hari</small></td>'+cells+'</tr>';
  });
  $("m-tabel").innerHTML=h;$("m-teks").classList.add("hidden");$("m-info").textContent="";
 }
@@ -380,9 +394,10 @@ $("r-salin").onclick=function(){
 };
 function nomor(){var n=load("hp","").replace(/\D/g,"");if(n.indexOf("0")===0)n="62"+n.slice(1);else if(n.indexOf("8")===0)n="62"+n;return n}
 $("g-hp").oninput=function(){save("hp",this.value)};
+$("m-bln").onchange=function(){if(!this.value)this.value=today.slice(0,7);renderMinggu()};
 function rataJam(id,ym){var a=[];Object.keys(jam).forEach(function(k){if(k.indexOf(ym)===0&&jam[k][id]){var p=jam[k][id].split(":"),m=+p[0]*60+ +p[1];if(id==="tidur"&&m<720)m+=1440;a.push(m)}});if(!a.length)return"";var m=Math.round(a.reduce(function(x,y){return x+y},0)/a.length)%1440,hh=Math.floor(m/60),mm=m%60;return" (rata-rata "+(hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm+")"}
 function rekapTeks(){
- var ym=today.slice(0,7),s=statBulan(ym);
+ var ym=$("m-bln").value||today.slice(0,7),s=statBulan(ym);
  var t="Jurnal 7 Kebiasaan Anak Indonesia Hebat\nSD Negeri Baros Mandiri 1\n"+namaBulan(ym)+"\nNama: "+profil.nama+"\nKelas: "+profil.kelas+" | No. absen: "+profil.absen+"\nHari terisi: "+s.hari+" | Hari lengkap 7 kebiasaan: "+s.penuh+"\n";
  HABITS.forEach(function(h){t+="- "+h.n+": "+s.tot[h.id]+" hari"+(h.t?rataJam(h.id,ym):"")+"\n"});var z=stat();t+="Streak terbaik: "+z.best+" hari | Level: "+levelNama(z)+"\n";return t;
 }
